@@ -1,7 +1,7 @@
 import hashlib, hmac, json, os, secrets, sqlite3, time
 from datetime import datetime, timezone
 from pathlib import Path
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request, Header
 from fastapi.responses import HTMLResponse, FileResponse
 from pydantic import BaseModel, Field
 
