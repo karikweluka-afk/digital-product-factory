@@ -1,0 +1,19 @@
+services:
+  digital-products:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "8001:8000"
+    volumes:
+      - product_data:/data
+      - ./assets:/app/assets:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+volumes:
+  product_data:
