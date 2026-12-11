@@ -83,13 +83,16 @@ async def payment_webhook(request:Request):
     eid=str(event.get("event_id","")); oid=str(event.get("order_id","")); reference=str(event.get("payment_reference",""))
     if not eid or not oid or not reference: raise HTTPException(400,"Missing event_id, order_id or payment_reference")
     c=db()
+    c.execute("BEGIN IMMEDIATE")
     if c.execute("SELECT 1 FROM events WHERE event_id=?",(eid,)).fetchone(): c.close(); return {"received":True,"duplicate":True}
     order=c.execute("SELECT * FROM orders WHERE id=?",(oid,)).fetchone()
     if not order: c.close(); raise HTTPException(404,"Order not found")
     if int(event.get("amount_minor",-1))!=order["amount_minor"] or str(event.get("currency","")).upper()!=order["currency"]:
         c.close(); raise HTTPException(400,"Payment amount or currency mismatch")
     token=secrets.token_urlsafe(32); expires=int(time.time())+TTL
-    c.execute("UPDATE orders SET status='paid',payment_ref=?,token_hash=?,token_expires=? WHERE id=? AND status='pending'",(reference,hashlib.sha256(token.encode()).hexdigest(),expires,oid))
+    updated=c.execute("UPDATE orders SET status='paid',payment_ref=?,token_hash=?,token_expires=? WHERE id=? AND status='pending'",(reference,hashlib.sha256(token.encode()).hexdigest(),expires,oid))
+    if updated.rowcount != 1:
+        c.rollback(); c.close(); raise HTTPException(409,"Order is not pending or has already been paid")
     c.execute("INSERT INTO events(event_id,received_at) VALUES(?,?)",(eid,datetime.now(timezone.utc).isoformat()))
     c.commit(); c.close()
     return {"received":True,"order_id":oid,"delivery_token":token,"expires_at":expires}
