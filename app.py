@@ -98,7 +98,10 @@ def download(token:str):
         c.close(); raise HTTPException(410,"Download token expired or already used")
     path=Path(row["asset_path"]).resolve()
     if not path.is_file(): c.close(); raise HTTPException(404,"Digital asset unavailable")
-    c.execute("UPDATE orders SET downloaded=1 WHERE id=? AND downloaded=0",(row["id"],)); c.commit(); c.close()
+    updated=c.execute("UPDATE orders SET downloaded=1 WHERE id=? AND downloaded=0 AND status='paid' AND token_expires>=?",(row["id"],int(time.time())))
+    if updated.rowcount != 1:
+        c.close(); raise HTTPException(410,"Download token expired or already used")
+    c.commit(); c.close()
     return FileResponse(path,filename=path.name)
 
 @app.get("/health")
