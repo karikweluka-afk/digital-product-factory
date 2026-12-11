@@ -10,7 +10,7 @@ source .venv/bin/activate
 pip install -r requirements.txt
 uvicorn app:app --reload
 ```
-Open /docs. Set `DATABASE_PATH`, `WEBHOOK_SECRET`, and `DOWNLOAD_SECRET` in the environment. Never commit real secrets.
+Open /docs. Set `DATABASE_PATH`, `ADMIN_API_KEY`, and `WEBHOOK_SECRET` in the environment. Never commit real secrets. The admin key protects product creation.
 
 ## Workflow
 1. Add products through the admin API (protect this API behind authentication before public launch).
