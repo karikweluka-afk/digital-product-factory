@@ -9,6 +9,8 @@ DB=os.getenv("DATABASE_PATH","./data/products.db")
 WEBHOOK_SECRET=os.getenv("WEBHOOK_SECRET","development-webhook-secret-change-me")
 DOWNLOAD_SECRET=os.getenv("DOWNLOAD_SECRET","development-download-secret-change-me")
 TTL=int(os.getenv("DOWNLOAD_TTL_SECONDS","86400"))
+ADMIN_API_KEY=os.getenv("ADMIN_API_KEY","development-admin-key-change-me")
+PRODUCTS_DIR=Path(os.getenv("PRODUCTS_DIR","./assets")).resolve()
 app=FastAPI(title="Digital Product Factory",version="1.0.0")
 
 def db():
@@ -40,12 +42,15 @@ def home():
     return f"<html><body style='font:16px system-ui;max-width:850px;margin:3rem auto'><h1>Digital Product Store</h1>{cards or '<p>No products published yet.</p>'}<p><a href='/docs'>API documentation</a></p></body></html>"
 
 @app.post("/api/admin/products")
-def add_product(p:ProductIn):
-    # Protect this route with real admin authentication before internet exposure.
-    if not Path(p.asset_path).is_file(): raise HTTPException(400,"Asset file does not exist on server")
+def add_product(p:ProductIn,x_admin_key:str|None=Header(default=None)):
+    if not secrets.compare_digest(x_admin_key or "",ADMIN_API_KEY): raise HTTPException(401,"Admin API key required")
+    candidate=Path(p.asset_path)
+    if candidate.is_absolute(): raise HTTPException(400,"Use an asset filename relative to PRODUCTS_DIR")
+    asset=(PRODUCTS_DIR/candidate).resolve()
+    if PRODUCTS_DIR not in asset.parents or not asset.is_file(): raise HTTPException(400,"Asset must be an existing file inside PRODUCTS_DIR")
     c=db()
     try:
-        cur=c.execute("INSERT INTO products(slug,title,description,price_minor,currency,asset_path) VALUES(?,?,?,?,?,?)",(p.slug,p.title,p.description,p.price_minor,p.currency.upper(),str(Path(p.asset_path).resolve())))
+        cur=c.execute("INSERT INTO products(slug,title,description,price_minor,currency,asset_path) VALUES(?,?,?,?,?,?)",(p.slug,p.title,p.description,p.price_minor,p.currency.upper(),str(asset)))
         c.commit(); return {"id":cur.lastrowid,"slug":p.slug}
     except sqlite3.IntegrityError: raise HTTPException(409,"Product slug already exists")
     finally: c.close()
